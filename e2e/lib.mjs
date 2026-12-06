@@ -146,7 +146,7 @@ export async function startBrowser({ outDir, windowSize = '1440,900' }) {
   const clickSelector = async (s, selectorExpr) => {
     const pos = await evaluate(
       s,
-      `(() => { const el = ${selectorExpr}; if (!el) return null; const r = el.getBoundingClientRect(); return [r.x + r.width/2, r.y + r.height/2] })()`,
+      `(() => { const el = ${selectorExpr}; if (!el) return null; el.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = el.getBoundingClientRect(); return [r.x + r.width/2, r.y + r.height/2] })()`,
     )
     if (!pos) return false
     await click(s, ...pos)

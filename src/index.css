@@ -1667,3 +1667,28 @@ textarea:focus {
     transform: translate(-50%, -6px);
   }
 }
+
+/* ---------- Storage ---------- */
+
+.storage-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.storage-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.storage-rows dt {
+  color: var(--muted);
+}
+
+.storage-rows dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

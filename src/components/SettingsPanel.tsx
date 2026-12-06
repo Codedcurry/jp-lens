@@ -1,13 +1,19 @@
 import type { Settings } from '../lib/settings'
 import { REPLAY_SECONDS, TARGET_LANGS, fmtLength } from '../lib/settings'
+import type { Capture } from '../lib/history'
+import type { SavedClip } from '../lib/clips'
+import { StorageSection } from './StorageSection'
 
 interface Props {
   settings: Settings
   update: <K extends keyof Settings>(key: K, value: Settings[K]) => void
   voices: SpeechSynthesisVoice[]
+  captures: Capture[]
+  clips: SavedClip[]
+  onDeleteUnstarred: () => void
 }
 
-export function SettingsPanel({ settings, update, voices }: Props) {
+export function SettingsPanel({ settings, update, voices, captures, clips, onDeleteUnstarred }: Props) {
   return (
     <div className="settings">
       <fieldset>
@@ -136,6 +142,7 @@ export function SettingsPanel({ settings, update, voices }: Props) {
           Longer replays use more memory (roughly 20–40 MB a minute).
         </p>
       </fieldset>
+      <StorageSection captures={captures} clips={clips} onDeleteUnstarred={onDeleteUnstarred} />
     </div>
   )
 }

@@ -572,7 +572,16 @@ export default function App() {
                 onDeleteClip={removeClip}
               />
             )}
-            {tab === 'settings' && <SettingsPanel settings={settings} update={updateSetting} voices={voices} />}
+            {tab === 'settings' && (
+              <SettingsPanel
+                settings={settings}
+                update={updateSetting}
+                voices={voices}
+                captures={captures}
+                clips={clips}
+                onDeleteUnstarred={() => captures.filter((c) => !c.starred).forEach((c) => remove(c.id))}
+              />
+            )}
           </div>
           <footer className="shortcuts">
             {replay ? (
