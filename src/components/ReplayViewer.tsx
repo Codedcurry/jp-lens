@@ -5,6 +5,7 @@ import type { Region } from '../lib/region'
 import type { Segment } from '../lib/replay'
 import type { SavedClip } from '../lib/clips'
 import { decodeWavChannels } from '../lib/clipAudio'
+import { clipFileName, renderClip } from '../lib/exportClip'
 import type { AudioWindow } from '../lib/audioRecorder'
 
 export type { AudioWindow }
@@ -219,6 +220,30 @@ export function ReplayViewer(props: Props) {
   const rangeIn = inTime ?? first
   const rangeOut = outTime ?? last
 
+  // Download: render the marked part of a saved clip into one video file.
+  const [exporting, setExporting] = useState<number | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const download = async () => {
+    if (!saved || exporting !== null) return
+    videoRef.current?.pause()
+    setExportError(null)
+    setExporting(0)
+    const name = title.trim() || saved.title
+    try {
+      const blob = await renderClip({ ...saved, title: name, inTime: rangeIn, outTime: rangeOut }, setExporting)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = clipFileName(name)
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    } catch (err) {
+      setExportError(`Couldn't make the video: ${(err as Error).message}`)
+    } finally {
+      setExporting(null)
+    }
+  }
+
   const saveClip = () => {
     const v = videoRef.current!
     if (saved) {
@@ -279,6 +304,17 @@ export function ReplayViewer(props: Props) {
               Jump to now
             </button>
           )}
+          {saved && (
+            <button
+              className="btn ghost"
+              onClick={() => void download()}
+              disabled={exporting !== null}
+              title="Save the marked part as a video file. It plays through once while recording, so it takes as long as the clip; keep this tab open."
+            >
+              {exporting !== null ? `Preparing video… ${Math.round(exporting * 100)}%` : 'Download video'}
+            </button>
+          )}
+          {exportError && <span className="error-text">{exportError}</span>}
           {saved && (
             <button
               className="btn ghost danger"

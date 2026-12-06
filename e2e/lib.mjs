@@ -204,6 +204,6 @@ export async function startBrowser({ outDir, windowSize = '1440,900' }) {
 
   return {
     send, open, openSource, evaluate, shot, waitFor, click, clickSelector, byText, key, drag, setInput,
-    check, results, pageErrors, onMessage: (fn) => listeners.add(fn), shareScreen, drawBox, close, sleep,
+    check, results, pageErrors, onMessage: (fn) => listeners.add(fn), shareScreen, drawBox, close, sleep, outDir,
   }
 }

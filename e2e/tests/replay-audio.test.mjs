@@ -43,9 +43,14 @@ export default async function (t) {
   const clip = await readLatestClip(t, s)
   check('voice clip is stored at full sample rate (≥ 44.1 kHz)', !!clip && clip.rate >= 44100, JSON.stringify(clip))
   check('voice clip is true stereo (left and right differ)', !!clip && clip.channels === 2 && clip.l300 > 5 * clip.l500 && clip.r500 > 5 * clip.r300, JSON.stringify(clip))
-  // Calibrated against the raw shared audio: the browser's own tab capture gives a 10 kHz/300 Hz balance of
-  // about 0.1 in headless Chrome; the old 16 kHz clips gave about 0.009. Require at least half the raw balance.
-  check('voice clip keeps high frequencies (10 kHz, relative to the voice tone)', !!clip && clip.hi / clip.l300 >= 0.05, JSON.stringify({ ratio: clip && clip.hi / clip.l300 }))
+  // The page plays 10 kHz at a quarter of the 300 Hz tone's level (ratio 0.25). Require at least half of that,
+  // measured on short chunks (a whole-clip measurement at 10 kHz is thrown off by tiny clock drift in tab capture).
+  // Old 16 kHz clips could not contain 10 kHz at all.
+  check(
+    'voice clip keeps high frequencies (10 kHz at ≥ half its level relative to the voice tone)',
+    !!clip && clip.peakHi / clip.peakL300 >= 0.125,
+    JSON.stringify({ ratio: clip && clip.peakHi / clip.peakL300 }),
+  )
   check('stored audio is cropped around the line (≤ 10 s)', !!clip && clip.seconds <= 10 && clip.clipStart >= 0 && clip.clipEnd <= clip.seconds, JSON.stringify(clip))
 
   // After ~38 s of sharing, the replay holds about the last 30 s.
