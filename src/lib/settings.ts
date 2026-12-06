@@ -10,8 +10,10 @@ export interface Settings {
   rate: number
   /** Name of the chosen speech synthesis voice ('' = first Japanese voice) */
   voiceName: string
-  /** Seconds of original audio attached to each capture */
+  /** Longest voice line picked automatically for a capture, in seconds */
   clipSeconds: number
+  /** Minutes of screen kept for instant replay (0 = off) */
+  replayMinutes: number
   textLayout: TextLayout
   cleanup: Cleanup
   targetLang: string
@@ -25,7 +27,8 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 0.9,
   rate: 1,
   voiceName: '',
-  clipSeconds: 6,
+  clipSeconds: 8,
+  replayMinutes: 2,
   textLayout: 'block',
   cleanup: 'auto',
   targetLang: 'en',

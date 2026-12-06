@@ -1,22 +1,31 @@
 /**
- * Keeps the last few seconds of the shared tab's audio in memory, so a capture can
- * attach the original voice line. Positions are absolute sample counts since start.
+ * Keeps the last few minutes of the shared tab's audio in memory (mono, 16 kHz,
+ * 16-bit: about 2 MB a minute), so captures can attach the original voice line,
+ * including captures made from the replay. Times are performance.now() milliseconds.
  */
+export const CLIP_RATE = 16000
+
 export class AudioRecorder {
   private ctx: AudioContext
   private node: AudioWorkletNode | null = null
   private source: MediaStreamAudioSourceNode | null = null
-  private ring: Float32Array
+  private ring: Int16Array
   private written = 0
-  readonly sampleRate: number
+  // Resampling state (input rate → 16 kHz, box-filtered).
+  private step: number
+  private phase = 0
+  private acc = 0
+  private accCount = 0
+  // Time of the newest sample, for mapping times to positions.
+  private lastTime = performance.now()
 
   private constructor(ctx: AudioContext, seconds: number) {
     this.ctx = ctx
-    this.sampleRate = ctx.sampleRate
-    this.ring = new Float32Array(Math.ceil(seconds * ctx.sampleRate))
+    this.step = ctx.sampleRate / CLIP_RATE
+    this.ring = new Int16Array(Math.ceil(seconds * CLIP_RATE))
   }
 
-  static async start(stream: MediaStream, bufferSeconds = 40): Promise<AudioRecorder> {
+  static async start(stream: MediaStream, bufferSeconds: number): Promise<AudioRecorder> {
     const ctx = new AudioContext()
     const rec = new AudioRecorder(ctx, bufferSeconds)
     await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}audio-tap-worklet.js`)
@@ -34,35 +43,47 @@ export class AudioRecorder {
 
   private push(chunk: Float32Array) {
     const n = this.ring.length
-    for (let i = 0; i < chunk.length; i++) this.ring[(this.written + i) % n] = chunk[i]
-    this.written += chunk.length
-  }
-
-  /** Current position, in samples. */
-  now(): number {
-    return this.written
-  }
-
-  /** Extracts [from, to) as a WAV blob. Returns null if that audio is silent or no longer buffered. */
-  extract(from: number, to: number): Blob | null {
-    const n = this.ring.length
-    from = Math.max(from, this.written - n, 0)
-    to = Math.min(to, this.written)
-    if (to - from < this.sampleRate * 0.3) return null
-
-    // Downsample to ~24 kHz to keep stored clips small; speech doesn't need more.
-    const factor = Math.max(1, Math.floor(this.sampleRate / 24000))
-    const outLen = Math.floor((to - from) / factor)
-    const out = new Float32Array(outLen)
-    let peak = 0
-    for (let i = 0; i < outLen; i++) {
-      let s = 0
-      for (let k = 0; k < factor; k++) s += this.ring[(from + i * factor + k) % n]
-      out[i] = s / factor
-      peak = Math.max(peak, Math.abs(out[i]))
+    for (let i = 0; i < chunk.length; i++) {
+      this.acc += chunk[i]
+      this.accCount++
+      this.phase += 1
+      if (this.phase >= this.step) {
+        this.phase -= this.step
+        const s = Math.max(-1, Math.min(1, this.acc / this.accCount))
+        this.ring[this.written % n] = s < 0 ? s * 0x8000 : s * 0x7fff
+        this.written++
+        this.acc = 0
+        this.accCount = 0
+      }
     }
-    if (peak < 0.005) return null
-    return encodeWav(out, this.sampleRate / factor)
+    this.lastTime = performance.now()
+  }
+
+  /** Oldest time still in the buffer. */
+  oldest(): number {
+    return this.timeOf(Math.max(0, this.written - this.ring.length))
+  }
+
+  private positionOf(time: number): number {
+    return Math.round(this.written - ((this.lastTime - time) * CLIP_RATE) / 1000)
+  }
+
+  private timeOf(position: number): number {
+    return this.lastTime - ((this.written - position) * 1000) / CLIP_RATE
+  }
+
+  /**
+   * Audio between two times, clamped to what's buffered, plus the time its first
+   * sample was recorded. Null if none of it is buffered.
+   */
+  read(fromTime: number, toTime: number): { samples: Float32Array; startTime: number } | null {
+    const n = this.ring.length
+    const from = Math.max(this.positionOf(fromTime), this.written - n, 0)
+    const to = Math.min(this.positionOf(toTime), this.written)
+    if (to - from < CLIP_RATE * 0.2) return null
+    const samples = new Float32Array(to - from)
+    for (let i = 0; i < samples.length; i++) samples[i] = this.ring[(from + i) % n] / 0x8000
+    return { samples, startTime: this.timeOf(from) }
   }
 
   stop() {
@@ -70,30 +91,4 @@ export class AudioRecorder {
     if (this.node) this.node.port.onmessage = null
     void this.ctx.close()
   }
-}
-
-function encodeWav(samples: Float32Array, sampleRate: number): Blob {
-  const buffer = new ArrayBuffer(44 + samples.length * 2)
-  const view = new DataView(buffer)
-  const write = (offset: number, text: string) => {
-    for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i))
-  }
-  write(0, 'RIFF')
-  view.setUint32(4, 36 + samples.length * 2, true)
-  write(8, 'WAVE')
-  write(12, 'fmt ')
-  view.setUint32(16, 16, true)
-  view.setUint16(20, 1, true) // PCM
-  view.setUint16(22, 1, true) // mono
-  view.setUint32(24, sampleRate, true)
-  view.setUint32(28, sampleRate * 2, true)
-  view.setUint16(32, 2, true)
-  view.setUint16(34, 16, true)
-  write(36, 'data')
-  view.setUint32(40, samples.length * 2, true)
-  for (let i = 0; i < samples.length; i++) {
-    const s = Math.max(-1, Math.min(1, samples[i]))
-    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true)
-  }
-  return new Blob([buffer], { type: 'audio/wav' })
 }

@@ -86,7 +86,7 @@ export function SettingsPanel({ settings, update, voices }: Props) {
           </select>
         </label>
         <label className="field">
-          <span>Original audio kept per sentence</span>
+          <span>Longest voice line picked automatically</span>
           <div className="inline">
             <input
               type="range"
@@ -100,8 +100,23 @@ export function SettingsPanel({ settings, update, voices }: Props) {
           </div>
         </label>
         <p className="hint">
-          With a manual capture, the clip is the audio just before you pressed Capture. With Auto, it starts
-          when the new text appears and ends when the text changes again, or after this many seconds.
+          The app keeps the audio around each capture and picks the spoken line for you, cutting the silence
+          after you paused. Use ✂ next to <b>Original voice</b> to adjust it.
+        </p>
+        <label className="field">
+          <span>Instant replay</span>
+          <select value={settings.replayMinutes} onChange={(e) => update('replayMinutes', Number(e.target.value))}>
+            <option value={0}>Off</option>
+            <option value={1}>Last 1 minute</option>
+            <option value={2}>Last 2 minutes</option>
+            <option value={5}>Last 5 minutes</option>
+            <option value={10}>Last 10 minutes</option>
+          </select>
+        </label>
+        <p className="hint">
+          Keeps a rolling recording of the shared screen so you can rewind a cutscene you can't replay, capture text
+          from any moment, and save clips. Longer replays use more memory (about 30–60 MB a minute). Applies the
+          next time you share a screen.
         </p>
       </fieldset>
     </div>

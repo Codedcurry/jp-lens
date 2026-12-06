@@ -6,6 +6,8 @@ import type { Capture } from '../lib/history'
 import { translate } from '../lib/services'
 import { speak, stopSpeaking } from '../lib/speech'
 import type { Settings } from '../lib/settings'
+import { useClipPlayer } from '../lib/useClipPlayer'
+import { ClipEditor } from './ClipEditor'
 import { WordDetails } from './WordDetails'
 import { Ruby } from './Ruby'
 
@@ -57,7 +59,9 @@ export function StudyPanel({ capture, tokenizer, settings, updateSetting, voices
     }
   }, [capture, needsTranslation, settings.targetLang, onUpdate])
 
-  const clip = useClipPlayer(capture?.clip, settings.volume, settings.rate)
+  const clip = useClipPlayer(capture?.clip, settings.volume, settings.rate, capture?.clipStart ?? 0, capture?.clipEnd)
+  const [editingClip, setEditingClip] = useState(false)
+  useEffect(() => setEditingClip(false), [capture?.id])
 
   const sayText = (text: string) => {
     setSpeaking(true)
@@ -205,7 +209,27 @@ export function StudyPanel({ capture, tokenizer, settings, updateSetting, voices
           >
             {clip.playing ? '■' : '▶'} Original voice
           </button>
+          <button
+            className={`icon-btn clip-edit${editingClip ? ' on' : ''}`}
+            onClick={() => setEditingClip(!editingClip)}
+            disabled={!capture.clip}
+            title="Edit clip"
+          >
+            ✂
+          </button>
         </div>
+        {editingClip && capture.clip && (
+          <ClipEditor
+            clip={capture.clip}
+            start={capture.clipStart}
+            end={capture.clipEnd}
+            volume={settings.volume}
+            rate={settings.rate}
+            maxSeconds={settings.clipSeconds}
+            onChange={(clipStart, clipEnd) => onUpdate({ ...capture, clipStart, clipEnd })}
+            onClose={() => setEditingClip(false)}
+          />
+        )}
         {voices.length === 0 && (
           <p className="hint">
             No Japanese text-to-speech voice found. On Windows, add one in Settings → Time &amp; language → Speech,
@@ -259,45 +283,4 @@ export function StudyPanel({ capture, tokenizer, settings, updateSetting, voices
       )}
     </div>
   )
-}
-
-/** Plays a stored audio clip with the shared volume and speed settings (pitch preserved). */
-function useClipPlayer(blob: Blob | undefined, volume: number, rate: number) {
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const [playing, setPlaying] = useState(false)
-
-  useEffect(() => {
-    if (!blob) return
-    const url = URL.createObjectURL(blob)
-    const audio = new Audio(url)
-    audio.preservesPitch = true
-    audio.onended = audio.onpause = () => setPlaying(false)
-    audio.onplay = () => setPlaying(true)
-    audioRef.current = audio
-    return () => {
-      audio.pause()
-      URL.revokeObjectURL(url)
-      audioRef.current = null
-      setPlaying(false)
-    }
-  }, [blob])
-
-  useEffect(() => {
-    if (!audioRef.current) return
-    audioRef.current.volume = volume
-    audioRef.current.playbackRate = rate
-  }, [volume, rate, blob])
-
-  return {
-    playing,
-    toggle: () => {
-      const a = audioRef.current
-      if (!a) return
-      if (!a.paused) return a.pause()
-      a.currentTime = 0
-      a.volume = volume
-      a.playbackRate = rate
-      void a.play()
-    },
-  }
 }

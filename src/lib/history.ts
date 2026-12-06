@@ -11,8 +11,11 @@ export interface Capture {
   /** JPEG data URL of the captured region. */
   image: string
   confidence: number
-  /** The original audio around the moment of capture, if the tab's audio was shared. */
+  /** The original audio around the moment of capture (WAV), if the tab's audio was shared. */
   clip?: Blob
+  /** The part of `clip` that plays, in seconds. Missing = the whole clip. */
+  clipStart?: number
+  clipEnd?: number
   starred?: boolean
 }
 

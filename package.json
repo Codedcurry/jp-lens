@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "copy-assets": "node scripts/copy-assets.mjs",
     "predev": "node scripts/copy-assets.mjs",
-    "prebuild": "node scripts/copy-assets.mjs"
+    "prebuild": "node scripts/copy-assets.mjs",
+    "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",

@@ -1,15 +1,28 @@
 import { useState } from 'react'
 import type { Capture } from '../lib/history'
+import type { SavedClip } from '../lib/clips'
 
 interface Props {
   captures: Capture[]
+  clips: SavedClip[]
   currentId: string | null
   onOpen: (c: Capture) => void
   onDelete: (id: string) => void
   onToggleStar: (c: Capture) => void
+  onOpenClip: (c: SavedClip) => void
+  onDeleteClip: (id: string) => void
 }
 
-export function HistoryPanel({ captures, currentId, onOpen, onDelete, onToggleStar }: Props) {
+const duration = (ms: number) => {
+  const s = Math.round(ms / 1000)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+const when = (t: number) =>
+  new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+export function HistoryPanel({ captures, clips, currentId, onOpen, onDelete, onToggleStar, onOpenClip, onDeleteClip }: Props) {
+  const [view, setView] = useState<'sentences' | 'clips'>('sentences')
   const [starredOnly, setStarredOnly] = useState(false)
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
@@ -21,56 +34,90 @@ export function HistoryPanel({ captures, currentId, onOpen, onDelete, onToggleSt
 
   return (
     <div className="history">
-      <div className="history-tools">
-        <input
-          type="search"
-          placeholder="Search sentences or translations"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button className={`chip${starredOnly ? ' on' : ''}`} onClick={() => setStarredOnly(!starredOnly)}>
-          ★ Starred
+      <div className="segmented">
+        <button className={view === 'sentences' ? 'on' : undefined} onClick={() => setView('sentences')}>
+          Sentences · {captures.length}
+        </button>
+        <button className={view === 'clips' ? 'on' : undefined} onClick={() => setView('clips')}>
+          Clips · {clips.length}
         </button>
       </div>
-      {shown.length === 0 && (
-        <p className="muted center">
-          {captures.length === 0 ? 'Nothing captured yet.' : 'No matching sentences.'}
-        </p>
-      )}
-      <ul className="history-list">
-        {shown.map((c) => (
-          <li key={c.id} className={c.id === currentId ? 'current' : undefined}>
-            <button className="history-item" onClick={() => onOpen(c)}>
-              <span className="history-text" lang="ja">
-                {c.text || <i className="muted">(no text found)</i>}
-              </span>
-              {c.translation && <span className="history-translation">{c.translation}</span>}
-              <span className="history-meta">
-                {new Date(c.createdAt).toLocaleString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-                {c.clip && ' · 🔊 voice'}
-              </span>
+
+      {view === 'clips' ? (
+        <>
+          {clips.length === 0 && (
+            <p className="muted center">
+              No saved clips yet. Open <b>Replay</b> while sharing, mark a start and end, and press <b>Save clip</b>.
+            </p>
+          )}
+          <ul className="history-list">
+            {clips.map((c) => (
+              <li key={c.id} className="clip-item">
+                <button className="history-item clip-row" onClick={() => onOpenClip(c)}>
+                  <img src={c.thumbnail} alt="" />
+                  <span>
+                    <span className="history-text">{c.title}</span>
+                    <span className="history-meta">
+                      {duration(c.outTime - c.inTime)} · {when(c.createdAt)}
+                    </span>
+                  </span>
+                </button>
+                <div className="history-actions">
+                  <button className="icon-btn" title="Delete" onClick={() => onDeleteClip(c.id)}>
+                    🗑
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          <div className="history-tools">
+            <input
+              type="search"
+              placeholder="Search sentences or translations"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <button className={`chip${starredOnly ? ' on' : ''}`} onClick={() => setStarredOnly(!starredOnly)}>
+              ★ Starred
             </button>
-            <div className="history-actions">
-              <button
-                className={`icon-btn${c.starred ? ' on' : ''}`}
-                title={c.starred ? 'Unstar' : 'Star to keep'}
-                onClick={() => onToggleStar(c)}
-              >
-                {c.starred ? '★' : '☆'}
-              </button>
-              <button className="icon-btn" title="Delete" onClick={() => onDelete(c.id)}>
-                🗑
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="hint center">Unstarred sentences beyond the newest 300 are removed automatically.</p>
+          </div>
+          {shown.length === 0 && (
+            <p className="muted center">{captures.length === 0 ? 'Nothing captured yet.' : 'No matching sentences.'}</p>
+          )}
+          <ul className="history-list">
+            {shown.map((c) => (
+              <li key={c.id} className={c.id === currentId ? 'current' : undefined}>
+                <button className="history-item" onClick={() => onOpen(c)}>
+                  <span className="history-text" lang="ja">
+                    {c.text || <i className="muted">(no text found)</i>}
+                  </span>
+                  {c.translation && <span className="history-translation">{c.translation}</span>}
+                  <span className="history-meta">
+                    {when(c.createdAt)}
+                    {c.clip && ' · 🔊 voice'}
+                  </span>
+                </button>
+                <div className="history-actions">
+                  <button
+                    className={`icon-btn${c.starred ? ' on' : ''}`}
+                    title={c.starred ? 'Unstar' : 'Star to keep'}
+                    onClick={() => onToggleStar(c)}
+                  >
+                    {c.starred ? '★' : '☆'}
+                  </button>
+                  <button className="icon-btn" title="Delete" onClick={() => onDelete(c.id)}>
+                    🗑
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="hint center">Unstarred sentences beyond the newest 300 are removed automatically.</p>
+        </>
+      )}
     </div>
   )
 }

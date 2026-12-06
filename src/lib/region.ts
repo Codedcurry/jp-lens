@@ -31,6 +31,16 @@ export function grabRegion(video: HTMLVideoElement, r: Region): HTMLCanvasElemen
   return canvas
 }
 
+/** JPEG data URL of a canvas, scaled down to at most `maxWidth` pixels wide. */
+export function thumbnail(source: HTMLCanvasElement, maxWidth = 800): string {
+  const scale = Math.min(1, maxWidth / source.width)
+  const c = document.createElement('canvas')
+  c.width = Math.round(source.width * scale)
+  c.height = Math.round(source.height * scale)
+  c.getContext('2d')!.drawImage(source, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.85)
+}
+
 /** Small grayscale fingerprint of a region, used to notice when on-screen text changes. */
 export function fingerprint(video: HTMLVideoElement, r: Region, size = 48): Uint8ClampedArray {
   const canvas = document.createElement('canvas')
