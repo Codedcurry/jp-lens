@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>JPTEST</title>
+<style>
+  body { margin: 0; height: 100vh; background: linear-gradient(135deg, #2b4b6f, #6b3a5a); font-family: 'Yu Gothic UI', 'Meiryo', sans-serif; }
+  .sub { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; color: #fff; font-size: 44px; font-weight: 700;
+         text-shadow: 0 0 6px #000, 0 0 3px #000, 2px 2px 0 #000; }
+</style>
+</head>
+<body>
+  <div class="sub" id="s">昨日、友達と一緒に寿司を食べました。</div>
+  <script>
+    // Subtitles alternate every 6 s. Audio repeats forever: 1.5 s of "voice", 1 s of silence.
+    // The voice is 300 Hz in the left ear, 500 Hz in the right, plus a quiet 10 kHz tone in both.
+    const lines = ['昨日、友達と一緒に寿司を食べました。', '明日は雨が降るでしょう。']
+    let n = 0
+    setInterval(() => (document.getElementById('s').textContent = lines[++n % 2]), 6000)
+    const ac = new AudioContext({ sampleRate: 48000 })
+    const merger = ac.createChannelMerger(2)
+    const gate = ac.createGain()
+    gate.gain.value = 0
+    const tone = (freq, amp, channels) => {
+      const o = ac.createOscillator()
+      const g = ac.createGain()
+      o.frequency.value = freq
+      g.gain.value = amp
+      o.connect(g)
+      for (const c of channels) g.connect(merger, 0, c)
+      o.start()
+    }
+    tone(300, 0.4, [0])
+    tone(500, 0.4, [1])
+    tone(10000, 0.1, [0, 1])
+    merger.connect(gate).connect(ac.destination)
+    const t0 = ac.currentTime + 0.5
+    for (let k = 0; k < 400; k++) {
+      gate.gain.setValueAtTime(1, t0 + k * 2.5)
+      gate.gain.setValueAtTime(0, t0 + k * 2.5 + 1.5)
+    }
+    const start = performance.now()
+    window.elapsed = () => performance.now() - start
+  </script>
+</body>
+</html>

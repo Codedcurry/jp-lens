@@ -26,3 +26,6 @@ dist-ssr
 # Copied from node_modules by scripts/copy-assets.mjs
 public/vendor
 public/dict
+
+# Browser test screenshots
+e2e/output

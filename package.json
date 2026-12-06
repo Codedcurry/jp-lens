@@ -11,7 +11,8 @@
     "copy-assets": "node scripts/copy-assets.mjs",
     "predev": "node scripts/copy-assets.mjs",
     "prebuild": "node scripts/copy-assets.mjs",
-    "test": "node --test \"src/**/*.test.ts\""
+    "test": "node --test \"src/**/*.test.ts\"",
+    "e2e": "npm run build && node e2e/run.mjs"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",

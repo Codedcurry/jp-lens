@@ -28,6 +28,10 @@ export function SettingsPanel({ settings, update, voices }: Props) {
             <option value="none">Off: read the image as-is</option>
           </select>
         </label>
+        <p className="hint">
+          If the captured words come out wrong, try another <b>Text layout</b> or <b>Image cleanup</b> option and
+          capture again. Different games, fonts and backgrounds suit different settings.
+        </p>
         <label className="field">
           <span>Auto-capture check every</span>
           <div className="inline">

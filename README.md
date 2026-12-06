@@ -48,6 +48,13 @@ npm run dev
 
 Then open the URL it prints. `npm run build` makes a static site in `dist/`.
 
+### Tests
+
+- `npm test` runs the unit tests (audio clip logic, replay settings, text direction).
+- `npm run e2e` builds the site and runs the browser tests in headless Chrome or Edge: reading subtitles
+  and manga, instant replay, voice clips and the clip editor. Add a name to run just one, e.g.
+  `npm run e2e -- replay`. Set `CHROME_PATH` if your browser isn't found. Screenshots go to `e2e/output/`.
+
 ## Built with
 
 - [Tesseract.js](https://github.com/naptha/tesseract.js) for reading Japanese text from the screen
