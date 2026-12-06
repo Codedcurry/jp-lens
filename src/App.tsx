@@ -429,6 +429,18 @@ export default function App() {
                 Clear box
               </button>
               <span className="divider" />
+              <div className="dir-switch" role="group" aria-label="Text direction" title="Which way the text runs. Manga is usually vertical.">
+                <button
+                  aria-pressed={settings.textLayout !== 'vertical'}
+                  onClick={() => settings.textLayout === 'vertical' && updateSetting('textLayout', 'block')}
+                >
+                  <span lang="ja">横</span> Horizontal
+                </button>
+                <button aria-pressed={settings.textLayout === 'vertical'} onClick={() => updateSetting('textLayout', 'vertical')}>
+                  <span lang="ja">縦</span> Vertical
+                </button>
+              </div>
+              <span className="divider" />
               <label className={`toggle${settings.autoCapture ? ' on' : ''}`} title="Re-read the box whenever its text changes">
                 <input
                   type="checkbox"
@@ -520,6 +532,8 @@ export default function App() {
             onShare={startShare}
             busy={busy}
             flash={flash}
+            textLayout={settings.textLayout}
+            onLayoutChange={(layout) => updateSetting('textLayout', layout)}
           />
         )}
 

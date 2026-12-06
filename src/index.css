@@ -1604,3 +1604,66 @@ textarea:focus {
   top: 72px;
   bottom: auto;
 }
+
+/* ---------- Text direction ---------- */
+
+.dir-switch {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.dir-switch button {
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dir-switch button span {
+  font-family: var(--jp);
+  margin-right: 3px;
+}
+
+.dir-switch button:hover {
+  color: var(--text);
+}
+
+.dir-switch button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--accent);
+}
+
+.layout-suggest {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 12px;
+  background: rgba(22, 26, 33, 0.96);
+  border: 1px solid var(--accent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  font-size: 14px;
+  white-space: nowrap;
+  animation: suggest-in 0.2s ease-out;
+}
+
+@keyframes suggest-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}

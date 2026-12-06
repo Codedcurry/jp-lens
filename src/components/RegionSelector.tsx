@@ -125,7 +125,6 @@ export function RegionSelector({ region, onChange, videoSize, busy, flash }: Pro
           <div>
             <strong>Drag over the text</strong> you want to read
           </div>
-          <span>subtitles, a dialogue box, or a menu</span>
         </div>
       )}
     </div>
