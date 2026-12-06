@@ -127,6 +127,53 @@ export function WordDetails({ word, targetLang, onSpeak, onClose }: Props) {
   )
 }
 
+const PATTERNS = {
+  heiban: { jp: '平板', en: 'flat: rises after the first sound and stays high' },
+  atamadaka: { jp: '頭高', en: 'starts high, drops after the first sound' },
+  nakadaka: { jp: '中高', en: 'rises, then drops inside the word' },
+  odaka: { jp: '尾高', en: 'rises, then drops on the following particle' },
+}
+
+/**
+ * Pitch accent as a line over the high sounds. The dictionary marks the pitch of a
+ * following particle (like が) with an empty part; it's shown as a faint (が) so
+ * the rise or drop onto it is visible.
+ */
+function PitchAccent({ pitch }: { pitch: { part: string; high: boolean }[] }) {
+  const parts = pitch.map((p) => ({ ...p, particle: p.part === '' }))
+  const morae = parts.filter((p) => !p.particle)
+  const drop = parts.findIndex((p, i) => p.high && parts[i + 1] && !parts[i + 1].high)
+  const pattern =
+    drop === -1 ? 'heiban' : drop === 0 ? 'atamadaka' : drop >= morae.length - 1 ? 'odaka' : 'nakadaka'
+
+  return (
+    <div className="pitch-row">
+      <span className="pitch-label">Pitch</span>
+      <span className="pitch" lang="ja">
+        {parts.map((p, i) => {
+          const next = parts[i + 1]
+          return (
+            <span
+              key={i}
+              className={[
+                p.high ? 'high' : 'low',
+                next && next.high !== p.high ? 'change' : '',
+                p.particle ? 'particle' : '',
+              ].join(' ')}
+              title={p.particle ? 'A particle after the word, like が or は' : undefined}
+            >
+              {p.particle ? 'が' : p.part}
+            </span>
+          )
+        })}
+      </span>
+      <span className="pitch-pattern" title={PATTERNS[pattern].en}>
+        <span lang="ja">{PATTERNS[pattern].jp}</span> · {PATTERNS[pattern].en}
+      </span>
+    </div>
+  )
+}
+
 function Entry({ entry }: { entry: DictEntry }) {
   return (
     <div className="entry">
@@ -137,18 +184,7 @@ function Entry({ entry }: { entry: DictEntry }) {
         {entry.common && <span className="badge common">common</span>}
         {entry.jlpt && <span className="badge jlpt">JLPT N{entry.jlpt}</span>}
       </div>
-      {entry.pitch && entry.pitch.length > 1 && (
-        <div className="pitch" lang="ja" title="Pitch accent: a line above means high pitch">
-          {entry.pitch.map((p, i) => (
-            <span
-              key={i}
-              className={`${p.high ? 'high' : 'low'}${entry.pitch![i + 1] && entry.pitch![i + 1].high !== p.high ? ' drop' : ''}`}
-            >
-              {p.part}
-            </span>
-          ))}
-        </div>
-      )}
+      {entry.pitch && entry.pitch.length > 1 && <PitchAccent pitch={entry.pitch} />}
       <ol className="senses">
         {entry.senses.slice(0, 5).map((s, i) => (
           <li key={i}>
