@@ -1,0 +1,109 @@
+import type { Settings } from '../lib/settings'
+import { TARGET_LANGS } from '../lib/settings'
+
+interface Props {
+  settings: Settings
+  update: <K extends keyof Settings>(key: K, value: Settings[K]) => void
+  voices: SpeechSynthesisVoice[]
+}
+
+export function SettingsPanel({ settings, update, voices }: Props) {
+  return (
+    <div className="settings">
+      <fieldset>
+        <legend>Reading the screen</legend>
+        <label className="field">
+          <span>Text layout</span>
+          <select value={settings.textLayout} onChange={(e) => update('textLayout', e.target.value as Settings['textLayout'])}>
+            <option value="block">Lines of text (subtitles, dialogue boxes)</option>
+            <option value="line">A single line</option>
+            <option value="vertical">Vertical text (縦書き, manga)</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>Image cleanup</span>
+          <select value={settings.cleanup} onChange={(e) => update('cleanup', e.target.value as Settings['cleanup'])}>
+            <option value="auto">Automatic (recommended)</option>
+            <option value="binarize">Strong: pure black and white, for busy backgrounds</option>
+            <option value="none">Off: read the image as-is</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>Auto-capture check every</span>
+          <div className="inline">
+            <input
+              type="range"
+              min={0.4}
+              max={3}
+              step={0.1}
+              value={settings.autoInterval}
+              onChange={(e) => update('autoInterval', Number(e.target.value))}
+            />
+            <output>{settings.autoInterval.toFixed(1)} s</output>
+          </div>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Translation and display</legend>
+        <label className="field">
+          <span>Translate into</span>
+          <select value={settings.targetLang} onChange={(e) => update('targetLang', e.target.value)}>
+            {TARGET_LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.showFurigana}
+            onChange={(e) => update('showFurigana', e.target.checked)}
+          />
+          Show furigana (readings above kanji)
+        </label>
+        <p className="hint">
+          Word definitions come from Jotoba (JMdict). They're in English, plus German, Spanish or French when you
+          pick one of those.
+        </p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Voice</legend>
+        <label className="field">
+          <span>Text-to-speech voice</span>
+          <select
+            value={voices.some((v) => v.name === settings.voiceName) ? settings.voiceName : (voices[0]?.name ?? '')}
+            onChange={(e) => update('voiceName', e.target.value)}>
+            {voices.length === 0 && <option value="">No Japanese voice installed</option>}
+            {voices.map((v) => (
+              <option key={v.name} value={v.name}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Original audio kept per sentence</span>
+          <div className="inline">
+            <input
+              type="range"
+              min={2}
+              max={15}
+              step={1}
+              value={settings.clipSeconds}
+              onChange={(e) => update('clipSeconds', Number(e.target.value))}
+            />
+            <output>{settings.clipSeconds} s</output>
+          </div>
+        </label>
+        <p className="hint">
+          With a manual capture, the clip is the audio just before you pressed Capture. With Auto, it starts
+          when the new text appears and ends when the text changes again, or after this many seconds.
+        </p>
+      </fieldset>
+    </div>
+  )
+}
