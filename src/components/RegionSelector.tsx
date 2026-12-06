@@ -105,9 +105,12 @@ export function RegionSelector({ region, onChange, videoSize, busy, flash }: Pro
           onPointerDown={onRegionDown}
         >
           <span key={flash} className={flash ? 'region-flash' : undefined} />
-          <div className="region-label">
-            {Math.round(region.w * videoSize.w)} × {Math.round(region.h * videoSize.h)}
-          </div>
+          {/* Size readout only while drawing or resizing, placed outside the box so it never covers the text. */}
+          {drag && drag.kind !== 'move' && (
+            <div className={`region-label${region.y < 0.08 ? ' below' : ''}`}>
+              {Math.round(region.w * videoSize.w)} × {Math.round(region.h * videoSize.h)}
+            </div>
+          )}
           {!drag &&
             HANDLES.map((h) => (
               <div
