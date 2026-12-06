@@ -38,10 +38,12 @@ function voiceClip(audio: AudioWindow | null, atSec: number, maxSec: number): Pa
   const i0 = Math.floor(from * audio.rate)
   const i1 = Math.min(mono.length, Math.ceil(to * audio.rate))
   const offset = i0 / audio.rate
+  const length = (i1 - i0) / audio.rate
+  // Clamped: a line running to the end of the recording can land a rounding step past it.
   return {
     clip: encodeWavChannels(audio.channels.map((c) => c.slice(i0, i1)), audio.rate),
-    clipStart: line ? line.start - offset : undefined,
-    clipEnd: line ? line.end - offset : undefined,
+    clipStart: line ? Math.max(0, line.start - offset) : undefined,
+    clipEnd: line ? Math.min(length, line.end - offset) : undefined,
   }
 }
 
@@ -423,7 +425,7 @@ export default function App() {
               </button>
               <span className="divider" />
               <button className="btn ghost" onClick={() => setRegion(FULL_REGION)} title="Read the whole screen">
-                Whole screen
+                Select whole screen
               </button>
               <button className="btn ghost" onClick={() => setRegion(null)} disabled={!region} title="Clear selection (Esc)">
                 Clear box
@@ -570,10 +572,9 @@ export default function App() {
                 onToggleStar={(c) => patch(c.id, { starred: !c.starred })}
                 onOpenClip={(clip) => setReplay({ kind: 'saved', clip })}
                 onDeleteClip={removeClip}
-                onExportAnki={async (which) => {
+                onExportAnki={async (chosen, label) => {
                   const { exportToAnki } = await import('./lib/ankiExport')
-                  const chosen = which === 'starred' ? captures.filter((c) => c.starred) : captures
-                  await exportToAnki(chosen, tokenizer, settings.targetLang, which)
+                  await exportToAnki(chosen, tokenizer, settings.targetLang, label)
                 }}
               />
             )}

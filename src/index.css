@@ -1712,3 +1712,43 @@ textarea:focus {
 .anki-export .hint {
   margin: 8px 0 0;
 }
+
+/* Choosing sentences for an Anki export */
+.select-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(255, 106, 85, 0.55);
+  background: var(--card);
+  border-radius: 10px;
+}
+
+.select-bar .select-count {
+  font-weight: 600;
+  margin-right: auto;
+}
+
+.select-bar .error-text {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.history-list li input.pick {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 14px 0 0 12px;
+  accent-color: #ff6a55;
+  cursor: pointer;
+}
+
+.history-list li.picked {
+  border-color: rgba(255, 106, 85, 0.55);
+  background: rgba(255, 106, 85, 0.07);
+}

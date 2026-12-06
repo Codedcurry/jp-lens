@@ -16,6 +16,7 @@ export default async function (t) {
 
   const hint = await evaluate(s, "document.querySelector('.region-hint')?.textContent.trim()")
   check('hint is just "Drag over the text you want to read"', hint === 'Drag over the text you want to read', JSON.stringify(hint))
+  check('the full-screen button says "Select whole screen"', await evaluate(s, `[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Select whole screen')`))
   check('top bar has a Text direction switch', await evaluate(s, `!!document.querySelector('.topbar [aria-label="Text direction"]')`))
   check('...with Horizontal selected by default', (await pressed(s, 'Horizontal')) === true && (await pressed(s, 'Vertical')) === false)
 

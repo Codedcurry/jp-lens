@@ -11,7 +11,8 @@ interface Props {
   onToggleStar: (c: Capture) => void
   onOpenClip: (c: SavedClip) => void
   onDeleteClip: (id: string) => void
-  onExportAnki: (which: 'starred' | 'all') => Promise<void>
+  /** Exports these sentences; `label` goes in the file name. */
+  onExportAnki: (chosen: Capture[], label: string) => Promise<void>
 }
 
 const duration = (ms: number) => {
@@ -27,12 +28,27 @@ export function HistoryPanel({ captures, clips, currentId, onOpen, onDelete, onT
   const [ankiBusy, setAnkiBusy] = useState(false)
   const [ankiError, setAnkiError] = useState<string | null>(null)
   const starredCount = captures.filter((c) => c.starred).length
-  const exportAnki = async (which: 'starred' | 'all') => {
+  // Choosing sentences by hand: ticked ids, kept in history order when exporting.
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const togglePick = (id: string) =>
+    setPicked((p) => {
+      const next = new Set(p)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const stopSelecting = () => {
+    setSelecting(false)
+    setPicked(new Set())
+  }
+  const exportAnki = async (chosen: Capture[], label: string) => {
     setAnkiBusy(true)
     setAnkiError(null)
     try {
-      await onExportAnki(which)
+      await onExportAnki(chosen, label)
       setAnkiOpen(false)
+      stopSelecting()
     } catch (err) {
       setAnkiError(`Couldn't make the deck: ${(err as Error).message}`)
     } finally {
@@ -112,11 +128,25 @@ export function HistoryPanel({ captures, clips, currentId, onOpen, onDelete, onT
           {ankiOpen && (
             <div className="anki-export">
               <div className="anki-buttons">
-                <button className="btn primary" onClick={() => void exportAnki('starred')} disabled={ankiBusy || starredCount === 0}>
+                <button
+                  className="btn primary"
+                  onClick={() => void exportAnki(captures.filter((c) => c.starred), 'starred')}
+                  disabled={ankiBusy || starredCount === 0}
+                >
                   ★ Starred sentences · {starredCount}
                 </button>
-                <button className="btn ghost" onClick={() => void exportAnki('all')} disabled={ankiBusy}>
+                <button className="btn ghost" onClick={() => void exportAnki(captures, 'all')} disabled={ankiBusy}>
                   All sentences · {captures.length}
+                </button>
+                <button
+                  className="btn ghost"
+                  onClick={() => {
+                    setSelecting(true)
+                    setAnkiOpen(false)
+                  }}
+                  disabled={ankiBusy}
+                >
+                  Choose sentences…
                 </button>
               </div>
               <p className="hint">
@@ -127,13 +157,47 @@ export function HistoryPanel({ captures, clips, currentId, onOpen, onDelete, onT
               {ankiError && <p className="error-text">{ankiError}</p>}
             </div>
           )}
+          {selecting && (
+            <div className="select-bar" role="toolbar" aria-label="Choose sentences to export">
+              <span className="select-count">{picked.size} selected</span>
+              <button className="btn ghost" onClick={() => setPicked((p) => new Set([...p, ...shown.map((c) => c.id)]))}>
+                Select all shown
+              </button>
+              <button className="btn ghost" onClick={() => setPicked(new Set())}>
+                Clear
+              </button>
+              <button
+                className="btn primary"
+                onClick={() => void exportAnki(captures.filter((c) => picked.has(c.id)), 'selected')}
+                disabled={ankiBusy || picked.size === 0}
+              >
+                {ankiBusy ? 'Making the deck…' : `Export ${picked.size} to Anki`}
+              </button>
+              <button className="btn ghost" onClick={stopSelecting}>
+                Cancel
+              </button>
+              {ankiError && <p className="error-text">{ankiError}</p>}
+            </div>
+          )}
           {shown.length === 0 && (
             <p className="muted center">{captures.length === 0 ? 'Nothing captured yet.' : 'No matching sentences.'}</p>
           )}
           <ul className="history-list">
             {shown.map((c) => (
-              <li key={c.id} className={c.id === currentId ? 'current' : undefined}>
-                <button className="history-item" onClick={() => onOpen(c)}>
+              <li
+                key={c.id}
+                className={[c.id === currentId && !selecting ? 'current' : '', selecting && picked.has(c.id) ? 'picked' : ''].join(' ').trim() || undefined}
+              >
+                {selecting && (
+                  <input
+                    type="checkbox"
+                    className="pick"
+                    checked={picked.has(c.id)}
+                    onChange={() => togglePick(c.id)}
+                    aria-label={`Select "${c.text.slice(0, 20)}"`}
+                  />
+                )}
+                <button className="history-item" onClick={() => (selecting ? togglePick(c.id) : onOpen(c))}>
                   <span className="history-text" lang="ja">
                     {c.text || <i className="muted">(no text found)</i>}
                   </span>
@@ -143,7 +207,7 @@ export function HistoryPanel({ captures, clips, currentId, onOpen, onDelete, onT
                     {c.clip && ' · 🔊 voice'}
                   </span>
                 </button>
-                <div className="history-actions">
+                <div className="history-actions" hidden={selecting}>
                   <button
                     className={`icon-btn${c.starred ? ' on' : ''}`}
                     title={c.starred ? 'Unstar' : 'Star to keep'}

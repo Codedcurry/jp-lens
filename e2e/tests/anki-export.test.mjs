@@ -89,6 +89,41 @@ export default async function (t) {
   const allPath = await newFile(2)
   const all = allPath && (await readApkg(allPath))
   check('"All" export has both sentences', !!all && all.notes.length === 2, JSON.stringify(all?.notes?.map((x) => x.sentence)))
+  if (!allPath) return
+  t.seen.add(allPath.split(/[\\/]/).pop())
+
+  // Choosing sentences by hand.
+  const otherText = all.notes.map((x) => x.sentence.replace(/\s/g, '')).find((x) => x !== starredText)
+  const selected = () => evaluate(s, "document.querySelector('.select-bar')?.textContent.match(/(\\d+) selected/)?.[1] ?? null")
+  const item = (text) => `[...document.querySelectorAll('.history-list li')].find(li => li.textContent.replace(/\\s/g, '').includes('${text.slice(0, 4)}'))`
+  await clickSelector(s, byText('button', 'Anki'))
+  await sleep(300)
+  check('Anki panel also offers choosing sentences', await clickSelector(s, byText('.anki-export button', 'Choose')))
+  await sleep(300)
+  check('...which shows a checkbox on each sentence', (await evaluate(s, "document.querySelectorAll('.history-list li input[type=checkbox]').length")) === 2)
+  await clickSelector(s, `${item(otherText)}.querySelector('.history-item')`)
+  await sleep(300)
+  check('clicking a sentence ticks it instead of opening it', (await selected()) === '1' && (await evaluate(s, `${item(otherText)}.querySelector('input[type=checkbox]').checked`)) && (await evaluate(s, "!!document.querySelector('.history-list')")), String(await selected()))
+
+  // Search + "Select all shown" adds the matches; Clear empties the selection.
+  await t.setInput(s, '.history-tools input[type=search]', starredText.slice(0, 2))
+  await sleep(300)
+  await clickSelector(s, byText('.select-bar button', 'all shown'))
+  await sleep(200)
+  check('"Select all shown" adds the sentences matching the search', (await selected()) === '2', String(await selected()))
+  await t.setInput(s, '.history-tools input[type=search]', '')
+  await clickSelector(s, byText('.select-bar button', 'Clear'))
+  await sleep(200)
+  check('"Clear" empties the selection and export is disabled', (await selected()) === '0' && (await evaluate(s, `${byText('.select-bar button', 'Export')}.disabled`)), String(await selected()))
+  await clickSelector(s, `${item(otherText)}.querySelector('.history-item')`)
+  await sleep(200)
+
+  await clickSelector(s, byText('.select-bar button', 'Export'))
+  const chosenPath = await newFile(3)
+  const chosen = chosenPath && (await readApkg(chosenPath))
+  check('exporting the chosen sentence gives a deck with just that one', !!chosen && chosen.notes.length === 1 && chosen.notes[0].sentence.replace(/\s/g, '') === otherText, JSON.stringify({ file: chosenPath?.split(/[\\/]/).pop(), notes: chosen?.notes?.map((x) => x.sentence) }))
+  await sleep(300)
+  check('...and the list goes back to normal', (await evaluate(s, "document.querySelectorAll('.history-list li input[type=checkbox]').length")) === 0 && (await evaluate(s, "!document.querySelector('.select-bar')")))
 
   // The real test: does Anki accept it?
   const python = process.env.ANKI_PYTHON
