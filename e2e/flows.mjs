@@ -7,8 +7,12 @@
 export async function captureDuringVoice(t, src, s, msIntoVoice = 1400) {
   while ((((await t.evaluate(src.sessionId, 'window.elapsed()')) - 500) % 2500) > 1300) await t.sleep(50)
   await t.sleep(msIntoVoice)
+  // Wait for this capture, not an earlier sentence still on screen: the History count goes up.
+  const count = "+(document.querySelector('.tabs')?.textContent.match(/History · (\\d+)/)?.[1] ?? 0)"
+  const before = await t.evaluate(s, count)
   await t.key(s, 'c', 'KeyC')
-  await t.waitFor(s, "!!document.querySelector('.jp-sentence')", 90000)
+  await t.waitFor(s, `${count} > ${before} && !!document.querySelector('.jp-sentence')`, 90000)
+  await t.sleep(300)
 }
 
 /**

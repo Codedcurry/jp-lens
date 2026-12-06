@@ -570,6 +570,11 @@ export default function App() {
                 onToggleStar={(c) => patch(c.id, { starred: !c.starred })}
                 onOpenClip={(clip) => setReplay({ kind: 'saved', clip })}
                 onDeleteClip={removeClip}
+                onExportAnki={async (which) => {
+                  const { exportToAnki } = await import('./lib/ankiExport')
+                  const chosen = which === 'starred' ? captures.filter((c) => c.starred) : captures
+                  await exportToAnki(chosen, tokenizer, settings.targetLang, which)
+                }}
               />
             )}
             {tab === 'settings' && (

@@ -11,6 +11,7 @@ interface Props {
   onToggleStar: (c: Capture) => void
   onOpenClip: (c: SavedClip) => void
   onDeleteClip: (id: string) => void
+  onExportAnki: (which: 'starred' | 'all') => Promise<void>
 }
 
 const duration = (ms: number) => {
@@ -21,7 +22,23 @@ const duration = (ms: number) => {
 const when = (t: number) =>
   new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-export function HistoryPanel({ captures, clips, currentId, onOpen, onDelete, onToggleStar, onOpenClip, onDeleteClip }: Props) {
+export function HistoryPanel({ captures, clips, currentId, onOpen, onDelete, onToggleStar, onOpenClip, onDeleteClip, onExportAnki }: Props) {
+  const [ankiOpen, setAnkiOpen] = useState(false)
+  const [ankiBusy, setAnkiBusy] = useState(false)
+  const [ankiError, setAnkiError] = useState<string | null>(null)
+  const starredCount = captures.filter((c) => c.starred).length
+  const exportAnki = async (which: 'starred' | 'all') => {
+    setAnkiBusy(true)
+    setAnkiError(null)
+    try {
+      await onExportAnki(which)
+      setAnkiOpen(false)
+    } catch (err) {
+      setAnkiError(`Couldn't make the deck: ${(err as Error).message}`)
+    } finally {
+      setAnkiBusy(false)
+    }
+  }
   const [view, setView] = useState<'sentences' | 'clips'>('sentences')
   const [starredOnly, setStarredOnly] = useState(false)
   const [query, setQuery] = useState('')
@@ -83,7 +100,33 @@ export function HistoryPanel({ captures, clips, currentId, onOpen, onDelete, onT
             <button className={`chip${starredOnly ? ' on' : ''}`} onClick={() => setStarredOnly(!starredOnly)}>
               ★ Starred
             </button>
+            <button
+              className={`chip${ankiOpen ? ' on' : ''}`}
+              onClick={() => setAnkiOpen(!ankiOpen)}
+              disabled={captures.length === 0}
+              title="Make Anki flashcards from your sentences"
+            >
+              Export to Anki
+            </button>
           </div>
+          {ankiOpen && (
+            <div className="anki-export">
+              <div className="anki-buttons">
+                <button className="btn primary" onClick={() => void exportAnki('starred')} disabled={ankiBusy || starredCount === 0}>
+                  ★ Starred sentences · {starredCount}
+                </button>
+                <button className="btn ghost" onClick={() => void exportAnki('all')} disabled={ankiBusy}>
+                  All sentences · {captures.length}
+                </button>
+              </div>
+              <p className="hint">
+                {ankiBusy
+                  ? 'Making the deck…'
+                  : 'Makes a deck file (.apkg) to open in Anki: each card shows the picture and sentence, then the furigana, translation and original voice line. Exporting again updates the same cards instead of duplicating them.'}
+              </p>
+              {ankiError && <p className="error-text">{ankiError}</p>}
+            </div>
+          )}
           {shown.length === 0 && (
             <p className="muted center">{captures.length === 0 ? 'Nothing captured yet.' : 'No matching sentences.'}</p>
           )}

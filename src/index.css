@@ -1692,3 +1692,23 @@ textarea:focus {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Anki export ---------- */
+
+.anki-export {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.anki-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.anki-export .hint {
+  margin: 8px 0 0;
+}

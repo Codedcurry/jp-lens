@@ -13,7 +13,10 @@ web app, draw a box around some Japanese text, and JP Lens reads it and shows:
   out the spoken line for you, and the ✂ button lets you trim it on a waveform
 - **Instant replay**: keeps a rolling recording of the last 30 seconds (adjustable from 5 seconds to 2 minutes,
   or off) so you can rewind a cutscene you can't replay, read text from any moment, and save clips
-- **History** of everything you've captured, with search and stars
+- **History** of everything you've captured, with search and stars, and how much space it all uses
+- **Anki export**: turn starred (or all) sentences into flashcards with the picture, furigana, translation
+  and original voice line. Exporting again updates the same cards
+- **Download clips** from the replay as video files
 
 **Try it:** https://codedcurry.github.io/jp-lens/
 
@@ -54,6 +57,8 @@ Then open the URL it prints. `npm run build` makes a static site in `dist/`.
 - `npm run e2e` builds the site and runs the browser tests in headless Chrome or Edge: reading subtitles
   and manga, instant replay, voice clips and the clip editor. Add a name to run just one, e.g.
   `npm run e2e -- replay`. Set `CHROME_PATH` if your browser isn't found. Screenshots go to `e2e/output/`.
+- The Anki export test also imports the decks with the official Anki library when `ANKI_PYTHON` points to a
+  Python that has it (`pip install anki`); otherwise that step is skipped.
 
 ## Built with
 
