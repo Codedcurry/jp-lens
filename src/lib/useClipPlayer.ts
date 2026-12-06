@@ -12,6 +12,8 @@ export function useClipPlayer(blob: Blob | undefined, volume: number, rate: numb
   const [position, setPosition] = useState(0)
   const range = useRef({ start, end })
   range.current = { start, end }
+  // A one-off stop point for the current playback, overriding `end`.
+  const until = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     if (!blob) return
@@ -29,7 +31,7 @@ export function useClipPlayer(blob: Blob | undefined, volume: number, rate: numb
         const tick = () => {
           if (!audio) return
           setPosition(audio.currentTime)
-          const stopAt = range.current.end
+          const stopAt = until.current ?? range.current.end
           if (stopAt !== undefined && audio.currentTime >= stopAt) audio.pause()
           if (!audio.paused) frame = requestAnimationFrame(tick)
         }
@@ -59,13 +61,16 @@ export function useClipPlayer(blob: Blob | undefined, volume: number, rate: numb
     audioRef.current.playbackRate = rate
   }, [volume, rate])
 
-  const play = (from?: number) => {
+  /** Plays from `from` (default: the start) until `to` (default: the end of the range). */
+  const play = (from?: number, to?: number) => {
     const a = audioRef.current
     if (!a) return
+    until.current = to
     a.currentTime = from ?? range.current.start
     a.volume = volume
     a.playbackRate = rate
-    void a.play()
+    // Rejects harmlessly when a pause interrupts it (e.g. a click right past the end).
+    a.play().catch(() => {})
   }
   const stop = () => audioRef.current?.pause()
 

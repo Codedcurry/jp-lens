@@ -97,8 +97,9 @@ export function ClipEditor({ clip, start, end, volume, rate, maxSeconds, onChang
       wrapRef.current!.setPointerCapture(e.pointerId)
       e.preventDefault()
     } else {
-      // Click on the waveform: listen from there.
-      player.play(t)
+      // Click on the waveform: listen from there. Inside or before the selection, play to its end;
+      // past it, play on to the end of the recording so you can hear what widening it would add.
+      player.play(t, t < sel.end ? undefined : duration)
     }
   }
 
