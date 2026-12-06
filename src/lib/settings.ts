@@ -12,8 +12,10 @@ export interface Settings {
   voiceName: string
   /** Longest voice line picked automatically for a capture, in seconds */
   clipSeconds: number
-  /** Minutes of screen kept for instant replay (0 = off) */
-  replayMinutes: number
+  /** Keep a rolling recording of the shared screen for instant replay */
+  replayOn: boolean
+  /** Seconds of screen kept for instant replay */
+  replaySeconds: number
   textLayout: TextLayout
   cleanup: Cleanup
   targetLang: string
@@ -28,13 +30,24 @@ export const DEFAULT_SETTINGS: Settings = {
   rate: 1,
   voiceName: '',
   clipSeconds: 8,
-  replayMinutes: 2,
+  replayOn: true,
+  replaySeconds: 30,
   textLayout: 'block',
   cleanup: 'auto',
   targetLang: 'en',
   showFurigana: true,
   autoCapture: false,
   autoInterval: 0.8,
+}
+
+/** Allowed instant replay lengths, in seconds. */
+export const REPLAY_SECONDS = { min: 5, max: 120, step: 5 }
+
+/** "30 s", "1 min", "1 min 30 s". */
+export function fmtLength(seconds: number): string {
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return m === 0 ? `${s} s` : s === 0 ? `${m} min` : `${m} min ${s} s`
 }
 
 export const TARGET_LANGS: { code: string; label: string }[] = [

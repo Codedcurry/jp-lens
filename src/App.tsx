@@ -5,9 +5,10 @@ import { StudyPanel } from './components/StudyPanel'
 import { HistoryPanel } from './components/HistoryPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { ReplayViewer } from './components/ReplayViewer'
-import type { AudioWindow, ReplaySource } from './components/ReplayViewer'
-import { AudioRecorder, CLIP_RATE } from './lib/audioRecorder'
-import { encodeWav, findUtterance, isSilent } from './lib/clipAudio'
+import type { ReplaySource } from './components/ReplayViewer'
+import { AudioRecorder } from './lib/audioRecorder'
+import type { AudioWindow } from './lib/audioRecorder'
+import { cropAround, encodeWavChannels, findUtterance, isSilent, mixMono } from './lib/clipAudio'
 import { deleteClip, loadClips, saveClip } from './lib/clips'
 import type { SavedClip } from './lib/clips'
 import { deleteCapture, loadCaptures, saveCapture } from './lib/history'
@@ -17,23 +18,35 @@ import { recognize, warmUpOcr } from './lib/ocr'
 import type { OcrResult } from './lib/ocr'
 import { FULL_REGION, difference, fingerprint, grabRegion, thumbnail } from './lib/region'
 import type { Region } from './lib/region'
-import { ReplayBuffer } from './lib/replay'
+import { ReplayBuffer, replayStart } from './lib/replay'
 import type { Segment } from './lib/replay'
-import { usePersistentState, useSettings } from './lib/settings'
+import { fmtLength, usePersistentState, useSettings } from './lib/settings'
 import { useJapaneseVoices } from './lib/speech'
 
 type Tab = 'study' | 'history' | 'settings'
 
-/** Voice clip for a capture: the stored audio plus the auto-picked spoken line in it. */
+/**
+ * Voice clip for a capture: the spoken line at `atSec` (picked automatically), stored with
+ * a few seconds either side so it can still be widened in the clip editor.
+ */
 function voiceClip(audio: AudioWindow | null, atSec: number, maxSec: number): Partial<Capture> {
-  if (!audio || isSilent(audio.samples, audio.rate)) return {}
-  const line = findUtterance(audio.samples, audio.rate, atSec, maxSec)
+  if (!audio) return {}
+  const mono = mixMono(audio.channels)
+  if (isSilent(mono, audio.rate)) return {}
+  const line = findUtterance(mono, audio.rate, atSec, maxSec)
+  const { from, to } = cropAround(line, mono.length / audio.rate, 3, 2)
+  const i0 = Math.floor(from * audio.rate)
+  const i1 = Math.min(mono.length, Math.ceil(to * audio.rate))
+  const offset = i0 / audio.rate
   return {
-    clip: encodeWav(audio.samples, audio.rate),
-    clipStart: line?.start,
-    clipEnd: line?.end,
+    clip: encodeWavChannels(audio.channels.map((c) => c.slice(i0, i1)), audio.rate),
+    clipStart: line ? line.start - offset : undefined,
+    clipEnd: line ? line.end - offset : undefined,
   }
 }
+
+/** Seconds of audio to keep: enough for captures, and for captures made from the replay. */
+const audioSeconds = (replayOn: boolean, replaySeconds: number) => (replayOn ? replaySeconds : 0) + 30
 
 export default function App() {
   const [settings, updateSetting] = useSettings()
@@ -127,7 +140,14 @@ export default function App() {
       const s = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: 15 } },
         // Chrome-specific hints: offer tab/system audio, and don't play it twice.
-        audio: { suppressLocalAudioPlayback: false } as MediaTrackConstraints,
+        // Clean, untouched audio: no echo cancellation, noise suppression or volume leveling.
+        audio: {
+          suppressLocalAudioPlayback: false,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: 2,
+        } as MediaTrackConstraints,
         systemAudio: 'include',
       } as DisplayMediaStreamOptions)
       stream?.getTracks().forEach((t) => t.stop())
@@ -138,30 +158,44 @@ export default function App() {
       setReplay(null)
       s.getVideoTracks()[0].addEventListener('ended', stopShare)
       setStream(s)
+      setHasReplay(false)
       warmUpOcr()
-      if (settings.replayMinutes > 0) {
-        replayRef.current = new ReplayBuffer(s, settings.replayMinutes)
-        replayRef.current.start()
-        setHasReplay(true)
-      } else setHasReplay(false)
       const audio = s.getAudioTracks()
       setHasAudio(audio.length > 0)
       if (audio.length > 0) {
-        // Keep enough audio to cover the replay window.
-        const seconds = Math.max(60, settings.replayMinutes * 60 + 30)
+        const seconds = audioSeconds(settings.replayOn, settings.replaySeconds)
         recorderRef.current = await AudioRecorder.start(new MediaStream(audio), seconds)
       }
     } catch (err) {
       if ((err as Error).name !== 'NotAllowedError') setError(`Couldn't start sharing: ${(err as Error).message}`)
     }
-  }, [stream, stopShare, settings.replayMinutes])
+  }, [stream, stopShare, settings.replayOn, settings.replaySeconds])
 
-  useEffect(() => replayRef.current?.setKeepMinutes(settings.replayMinutes || 0.5), [settings.replayMinutes])
+  // Replay recording follows the switch: starts (without re-sharing) or stops and frees its memory.
+  useEffect(() => {
+    if (!stream) return
+    if (settings.replayOn && !replayRef.current) {
+      replayRef.current = new ReplayBuffer(stream, settings.replaySeconds)
+      replayRef.current.start()
+      setHasReplay(true)
+    } else if (!settings.replayOn && replayRef.current) {
+      replayRef.current.stop()
+      replayRef.current = null
+      setHasReplay(false)
+      setReplay((r) => (r?.kind === 'live' ? null : r))
+    }
+  }, [stream, settings.replayOn, settings.replaySeconds])
 
-  const readAudio = useCallback((from: number, to: number): AudioWindow | null => {
-    const r = recorderRef.current?.read(from, to)
-    return r ? { samples: r.samples, rate: CLIP_RATE, startTime: r.startTime } : null
-  }, [])
+  // A new replay length applies right away.
+  useEffect(() => {
+    replayRef.current?.setKeepSeconds(settings.replaySeconds)
+    recorderRef.current?.resize(audioSeconds(settings.replayOn, settings.replaySeconds))
+  }, [settings.replayOn, settings.replaySeconds, hasAudio])
+
+  const readAudio = useCallback(
+    (from: number, to: number): AudioWindow | null => recorderRef.current?.read(from, to) ?? null,
+    [],
+  )
 
   // ---- Capturing ----
   const readRegion = useCallback(
@@ -215,7 +249,7 @@ export default function App() {
     await captureFrom(video, () => {
       const now = performance.now()
       const audio = readAudio(now - (settings.clipSeconds + 6) * 1000, now)
-      return voiceClip(audio, audio ? audio.samples.length / audio.rate : 0, settings.clipSeconds)
+      return voiceClip(audio, audio ? audio.channels[0].length / audio.rate : 0, settings.clipSeconds)
     })
   }, [stream, captureFrom, readAudio, settings.clipSeconds])
 
@@ -235,8 +269,8 @@ export default function App() {
       setNotice('Nothing recorded yet. Give it a few seconds.')
       return
     }
-    setReplay({ kind: 'live', segments, readAudio })
-  }, [readAudio])
+    setReplay({ kind: 'live', segments, from: replayStart(segments, settings.replaySeconds * 1000), readAudio })
+  }, [readAudio, settings.replaySeconds])
 
   const saveNewClip = useCallback(
     async (range: { segments: Segment[]; inTime: number; outTime: number }, video: HTMLVideoElement) => {
@@ -251,7 +285,7 @@ export default function App() {
         segments: range.segments,
         inTime: range.inTime,
         outTime: range.outTime,
-        audio: audio ? { wav: encodeWav(audio.samples, audio.rate), startTime: audio.startTime } : undefined,
+        audio: audio ? { wav: encodeWavChannels(audio.channels, audio.rate), startTime: audio.startTime } : undefined,
         thumbnail: video.videoWidth ? thumbnail(grabRegion(video, FULL_REGION), 320) : '',
       }
       await saveClip(clip)
@@ -290,7 +324,7 @@ export default function App() {
       a.pendingClip = null
       const end = Math.min(to ?? performance.now(), from + settings.clipSeconds * 1000)
       const audio = readAudio(from, end)
-      if (audio && !isSilent(audio.samples, audio.rate)) patch(id, { clip: encodeWav(audio.samples, audio.rate) })
+      if (audio && !isSilent(mixMono(audio.channels), audio.rate)) patch(id, { clip: encodeWavChannels(audio.channels, audio.rate) })
     },
     [patch, readAudio, settings.clipSeconds],
   )
@@ -410,11 +444,26 @@ export default function App() {
               Share a screen
             </button>
           )}
+          {stream && (
+            <label
+              className={`toggle${settings.replayOn ? ' on' : ''}`}
+              title={`Keep recording the last ${fmtLength(settings.replaySeconds)} so you can rewind it (length in Settings)`}
+            >
+              <input
+                type="checkbox"
+                aria-label="Record for instant replay"
+                checked={settings.replayOn}
+                onChange={(e) => updateSetting('replayOn', e.target.checked)}
+              />
+              <span className="toggle-track" />
+              Rec {fmtLength(settings.replaySeconds)}
+            </label>
+          )}
           {hasReplay && (
             <button
               className={`btn replay-btn${replay?.kind === 'live' ? ' on' : ''}`}
               onClick={() => (replay ? setReplay(null) : void openReplay())}
-              title={`Watch the last ${settings.replayMinutes} minutes again, capture text from any moment, and save clips`}
+              title={`Watch the last ${fmtLength(settings.replaySeconds)} again, capture text from any moment, and save clips`}
             >
               <span className="rec-dot" /> Replay
             </button>

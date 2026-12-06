@@ -4,17 +4,13 @@ import { RegionSelector } from './RegionSelector'
 import type { Region } from '../lib/region'
 import type { Segment } from '../lib/replay'
 import type { SavedClip } from '../lib/clips'
-import { decodeWav } from '../lib/clipAudio'
+import { decodeWavChannels } from '../lib/clipAudio'
+import type { AudioWindow } from '../lib/audioRecorder'
 
-export interface AudioWindow {
-  samples: Float32Array
-  rate: number
-  /** Recording time (ms) of the first sample. */
-  startTime: number
-}
+export type { AudioWindow }
 
 export type ReplaySource =
-  | { kind: 'live'; segments: Segment[]; readAudio: (from: number, to: number) => AudioWindow | null }
+  | { kind: 'live'; segments: Segment[]; /** Earliest time to show (the chosen replay length). */ from: number; readAudio: (from: number, to: number) => AudioWindow | null }
   | { kind: 'saved'; clip: SavedClip }
 
 interface Props {
@@ -47,7 +43,7 @@ export function ReplayViewer(props: Props) {
     [source],
   )
   const saved = source.kind === 'saved' ? source.clip : null
-  const first = segments[0]?.start ?? 0
+  const first = Math.max(segments[0]?.start ?? 0, source.kind === 'live' ? source.from : 0)
   const last = segments[segments.length - 1]?.end ?? 0
 
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -187,8 +183,8 @@ export function ReplayViewer(props: Props) {
     savedAudio.current = null
     if (!saved?.audio) return
     void saved.audio.wav.arrayBuffer().then((buf) => {
-      const { samples, rate } = decodeWav(new Uint8Array(buf))
-      savedAudio.current = { samples, rate, startTime: saved.audio!.startTime }
+      const { channels, rate } = decodeWavChannels(new Uint8Array(buf))
+      savedAudio.current = { channels, rate, startTime: saved.audio!.startTime }
     })
   }, [saved])
 
@@ -199,9 +195,9 @@ export function ReplayViewer(props: Props) {
     const a = savedAudio.current
     if (!a) return null
     const i0 = Math.max(0, Math.floor(((from - a.startTime) / 1000) * a.rate))
-    const i1 = Math.min(a.samples.length, Math.ceil(((to - a.startTime) / 1000) * a.rate))
+    const i1 = Math.min(a.channels[0].length, Math.ceil(((to - a.startTime) / 1000) * a.rate))
     if (i1 - i0 < a.rate * 0.2) return null
-    return { samples: a.samples.slice(i0, i1), rate: a.rate, startTime: a.startTime + (i0 / a.rate) * 1000 }
+    return { channels: a.channels.map((c) => c.slice(i0, i1)), rate: a.rate, startTime: a.startTime + (i0 / a.rate) * 1000 }
   }
 
   const capture = () => {

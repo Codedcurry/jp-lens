@@ -1,6 +1,6 @@
 /**
  * Instant replay: records the shared screen (with its audio) into short WebM
- * segments and keeps the last few minutes. Each segment is a complete file, so old
+ * segments and keeps the last few seconds to minutes. Each segment is a complete file, so old
  * ones can be dropped and any one can be played on its own. Segments overlap by a
  * moment so there are no gaps. Times are performance.now() milliseconds.
  */
@@ -21,11 +21,27 @@ interface Active {
   lastData: number
 }
 
-function pickMimeType(hasAudio: boolean): string {
-  const options = hasAudio
-    ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-    : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
-  return options.find((m) => MediaRecorder.isTypeSupported(m)) ?? ''
+/**
+ * Codec for the replay recording. H.264 first: browsers can usually encode it on the
+ * graphics chip, leaving the processor free for the video you're watching. VP8 next,
+ * which is much cheaper to encode in software than VP9.
+ */
+export function pickMimeType(hasAudio: boolean, isSupported: (mime: string) => boolean): string {
+  const video = ['h264', 'avc1', 'vp8', 'vp9']
+  const options = video.map((v) => `video/webm;codecs=${v}${hasAudio ? ',opus' : ''}`)
+  return [...options, 'video/webm'].find(isSupported) ?? ''
+}
+
+/** Bits per second for a recording of this size: enough for paused text to stay readable. */
+export function videoBitrate(width: number, height: number): number {
+  return Math.round(Math.min(4_000_000, Math.max(1_000_000, width * height * 1.5)))
+}
+
+/** Where the replay starts: the chosen length before the newest recorded moment. */
+export function replayStart(segments: Segment[], keepMs: number): number {
+  if (segments.length === 0) return 0
+  const last = Math.max(...segments.map((s) => s.end))
+  return Math.max(segments[0].start, last - keepMs)
 }
 
 export class ReplayBuffer {
@@ -36,10 +52,10 @@ export class ReplayBuffer {
   private keepMs: number
   private stream: MediaStream
 
-  constructor(stream: MediaStream, keepMinutes: number) {
+  constructor(stream: MediaStream, keepSeconds: number) {
     this.stream = stream
-    this.keepMs = keepMinutes * 60_000
-    this.mimeType = pickMimeType(stream.getAudioTracks().length > 0)
+    this.keepMs = keepSeconds * 1000
+    this.mimeType = pickMimeType(stream.getAudioTracks().length > 0, (m) => MediaRecorder.isTypeSupported(m))
   }
 
   start() {
@@ -51,16 +67,19 @@ export class ReplayBuffer {
     }, SEGMENT_MS)
   }
 
-  setKeepMinutes(minutes: number) {
-    this.keepMs = minutes * 60_000
+  get keepSeconds() {
+    return this.keepMs / 1000
+  }
+
+  setKeepSeconds(seconds: number) {
+    this.keepMs = seconds * 1000
     this.prune()
   }
 
   private begin() {
     const track = this.stream.getVideoTracks()[0]
     const { width = 1280, height = 720 } = track?.getSettings() ?? {}
-    // Enough bits for small text to stay readable when paused.
-    const bits = Math.min(8_000_000, Math.max(2_000_000, width * height * 3))
+    const bits = videoBitrate(width, height)
     const recorder = new MediaRecorder(this.stream, { mimeType: this.mimeType || undefined, videoBitsPerSecond: bits })
     const a: Active = { recorder, start: performance.now(), chunks: [], lastData: performance.now() }
     recorder.onstart = () => (a.start = performance.now())

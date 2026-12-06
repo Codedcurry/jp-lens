@@ -9,7 +9,10 @@ web app, draw a box around some Japanese text, and JP Lens reads it and shows:
   pitch accent, and the meaning and readings of each kanji
 - **Read aloud** with text-to-speech, with volume and speed sliders
 - **The original voice line**: when you share a tab or your screen with audio, the audio around each
-  capture is saved with the sentence, and you can replay it, slowed down too
+  capture is saved with the sentence in full quality, and you can replay it, slowed down too. The app picks
+  out the spoken line for you, and the ✂ button lets you trim it on a waveform
+- **Instant replay**: keeps a rolling recording of the last 30 seconds (adjustable from 5 seconds to 2 minutes,
+  or off) so you can rewind a cutscene you can't replay, read text from any moment, and save clips
 - **History** of everything you've captured, with search and stars
 
 **Try it:** https://codedcurry.github.io/jp-lens/

@@ -109,3 +109,67 @@ test('a line longer than maxSeconds is capped to its last maxSeconds', () => {
 test('all silence: no utterance', () => {
   assert.equal(findUtterance(signal([[3, 'quiet']]), RATE, 3, 6), null)
 })
+
+// ---- Full-quality stereo clips ----
+import { cropAround, decodeWavChannels, encodeWavChannels, mixMono } from './clipAudio.ts'
+
+const HI = 48000
+const sine = (freq: number, sec: number, amp = 0.5) =>
+  Float32Array.from({ length: Math.round(sec * HI) }, (_, i) => amp * Math.sin((2 * Math.PI * freq * i) / HI))
+
+/** Strength of one frequency in a signal (Goertzel), 0..~amp/2. */
+function strength(x: Float32Array, freq: number, rate: number): number {
+  const w = (2 * Math.PI * freq) / rate
+  let s1 = 0
+  let s2 = 0
+  for (const v of x) {
+    const s0 = v + 2 * Math.cos(w) * s1 - s2
+    s2 = s1
+    s1 = s0
+  }
+  return Math.sqrt(s1 * s1 + s2 * s2 - 2 * Math.cos(w) * s1 * s2) / x.length
+}
+
+test('true stereo WAV keeps different left and right channels at 48 kHz', async () => {
+  const left = sine(300, 0.5)
+  const right = sine(500, 0.5)
+  const wav = encodeWavChannels([left, right], HI)
+  const { channels, rate } = decodeWavChannels(new Uint8Array(await wav.arrayBuffer()))
+  assert.equal(rate, HI)
+  assert.equal(channels.length, 2)
+  assert.ok(strength(channels[0], 300, HI) > 10 * strength(channels[0], 500, HI), 'left is the 300 Hz tone')
+  assert.ok(strength(channels[1], 500, HI) > 10 * strength(channels[1], 300, HI), 'right is the 500 Hz tone')
+})
+
+test('high frequencies (10 kHz) survive a 48 kHz clip', async () => {
+  const x = sine(10000, 0.5, 0.3)
+  const wav = encodeWavChannels([x, x], HI)
+  const { channels } = decodeWavChannels(new Uint8Array(await wav.arrayBuffer()))
+  near(strength(channels[0], 10000, HI), strength(x, 10000, HI), 0.01, '10 kHz strength')
+})
+
+test('toStereoWav leaves a true stereo clip unchanged', async () => {
+  const wav = encodeWavChannels([sine(300, 0.3), sine(500, 0.3)], HI)
+  const out = await toStereoWav(wav)
+  const { channels } = decodeWavChannels(new Uint8Array(await out.arrayBuffer()))
+  assert.ok(strength(channels[0], 300, HI) > 10 * strength(channels[0], 500, HI), 'left still 300 Hz')
+  assert.ok(strength(channels[1], 500, HI) > 10 * strength(channels[1], 300, HI), 'right still 500 Hz')
+})
+
+test('decodeWav still gives a mono mix of a stereo clip (for waveforms)', async () => {
+  const wav = encodeWavChannels([sine(300, 0.2), new Float32Array(Math.round(0.2 * HI))], HI)
+  const { samples, rate } = decodeWav(new Uint8Array(await wav.arrayBuffer()))
+  assert.equal(rate, HI)
+  near(strength(samples, 300, HI), strength(sine(300, 0.2), 300, HI) / 2, 0.01, 'half-strength mix')
+})
+
+test('mixMono averages channels', () => {
+  const m = mixMono([Float32Array.from([1, 0.5]), Float32Array.from([0, 0.5])])
+  assert.deepEqual([...m], [0.5, 0.5])
+})
+
+test('cropAround keeps the line plus padding, clamped to the recording', () => {
+  assert.deepEqual(cropAround({ start: 6, end: 9 }, 14, 3, 2), { from: 3, to: 11 })
+  assert.deepEqual(cropAround({ start: 1, end: 13 }, 14, 3, 2), { from: 0, to: 14 })
+  assert.deepEqual(cropAround(null, 14, 3, 2), { from: 0, to: 14 })
+})

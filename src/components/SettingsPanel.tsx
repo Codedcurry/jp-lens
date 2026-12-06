@@ -1,5 +1,5 @@
 import type { Settings } from '../lib/settings'
-import { TARGET_LANGS } from '../lib/settings'
+import { REPLAY_SECONDS, TARGET_LANGS, fmtLength } from '../lib/settings'
 
 interface Props {
   settings: Settings
@@ -85,6 +85,10 @@ export function SettingsPanel({ settings, update, voices }: Props) {
             ))}
           </select>
         </label>
+        <p className="hint">
+          Tip: Microsoft Edge has much nicer, natural-sounding Japanese voices (such as Nanami and Keita) that play in
+          stereo. Open this page in Edge to use them.
+        </p>
         <label className="field">
           <span>Longest voice line picked automatically</span>
           <div className="inline">
@@ -104,19 +108,28 @@ export function SettingsPanel({ settings, update, voices }: Props) {
           after you paused. Use ✂ next to <b>Original voice</b> to adjust it.
         </p>
         <label className="field">
-          <span>Instant replay</span>
-          <select value={settings.replayMinutes} onChange={(e) => update('replayMinutes', Number(e.target.value))}>
-            <option value={0}>Off</option>
-            <option value={1}>Last 1 minute</option>
-            <option value={2}>Last 2 minutes</option>
-            <option value={5}>Last 5 minutes</option>
-            <option value={10}>Last 10 minutes</option>
-          </select>
+          <span>Instant replay length</span>
+          <div className="inline">
+            <input
+              type="range"
+              aria-label="Instant replay length"
+              min={REPLAY_SECONDS.min}
+              max={REPLAY_SECONDS.max}
+              step={REPLAY_SECONDS.step}
+              value={settings.replaySeconds}
+              onChange={(e) => update('replaySeconds', Number(e.target.value))}
+            />
+            <output>{fmtLength(settings.replaySeconds)}</output>
+          </div>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={settings.replayOn} onChange={(e) => update('replayOn', e.target.checked)} />
+          Record for instant replay while sharing
         </label>
         <p className="hint">
           Keeps a rolling recording of the shared screen so you can rewind a cutscene you can't replay, capture text
-          from any moment, and save clips. Longer replays use more memory (about 30–60 MB a minute). Applies the
-          next time you share a screen.
+          from any moment, and save clips. Also switchable with <b>Rec</b> in the top bar. Changes apply right away.
+          Longer replays use more memory (roughly 20–40 MB a minute).
         </p>
       </fieldset>
     </div>
